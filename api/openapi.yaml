@@ -2423,6 +2423,27 @@ paths:
                 code: UNSUPPORTED_FORMAT
                 message: Неподдерживаемый формат файла. Пожалуйста, загрузите изображение в формате JPG или PNG.
                 field: file
+        '422':
+          description: Файл повреждён либо не является квадратом требуемых размеров.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                invalid_dimensions:
+                  value:
+                    code: INVALID_IMAGE_DIMENSIONS
+                    message: Неподходящее разрешение. Минимальное разрешение — 200x200 пикселей, максимальное — 1024x1024 пикселя.
+                    field: file
+                corrupted_file:
+                  value:
+                    code: FILE_CORRUPTED
+                    message: Не удалось прочитать изображение. Загрузите другой файл.
+                    field: file
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /users/me/password:
     put:
       tags: [Password]
