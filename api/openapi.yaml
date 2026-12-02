@@ -426,8 +426,8 @@ components:
           nullable: true
           description: |
             Фото профиля для аватара в шапке (#17149 п. 2.6). `null` - фото нет, клиент
-            показывает иконку «Пользователь» (#17030 п. 2.1.1.1). До работ по профилю (#17030)
-            всегда `null`.
+            показывает иконку «Пользователь» (#17030 п. 2.1.1.1). Для загрузки по ссылке
+            клиент передаёт cookie владельца на origin API.
         has_password:
           type: boolean
           description: |
@@ -440,6 +440,11 @@ components:
         username:
           type: string
           example: movie_fan_42
+        avatar_url:
+          type: string
+          format: uri
+          description: Абсолютная ссылка на API для владельца сессии. Поле отсутствует без фото.
+          example: 'https://dejaview.example/api/v1/users/me/avatar?v=3FaQg4ynjU'
         birth_year:
           type: integer
           minimum: 1900
