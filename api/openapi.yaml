@@ -426,8 +426,8 @@ components:
           nullable: true
           description: |
             Фото профиля для аватара в шапке (#17149 п. 2.6). `null` - фото нет, клиент
-            показывает иконку «Пользователь» (#17030 п. 2.1.1.1). До работ по профилю (#17030)
-            всегда `null`.
+            показывает иконку «Пользователь» (#17030 п. 2.1.1.1). Для загрузки по ссылке
+            клиент передаёт cookie владельца на origin API.
         has_password:
           type: boolean
           description: |
@@ -440,6 +440,11 @@ components:
         username:
           type: string
           example: movie_fan_42
+        avatar_url:
+          type: string
+          format: uri
+          description: Абсолютная ссылка на API для владельца сессии. Поле отсутствует без фото.
+          example: 'https://dejaview.example/api/v1/users/me/avatar?v=3FaQg4ynjU'
         birth_year:
           type: integer
           minimum: 1900
@@ -2333,6 +2338,168 @@ paths:
                       ratings_count: 0
                       average_rating: 0
                       reviews_count: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /users/me/avatar:
+    put:
+      tags: [Auth]
+      operationId: putUserAvatar
+      summary: Установить фото текущего пользователя
+      description: |
+        Устанавливает первое фото или заменяет текущее (#19485, #17030 п. 2.1.1).
+        Клиент предварительно обрезает изображение до квадрата. Допустимая сторона от 200
+        до 1024 пикселей включительно. Формат определяется по содержимому файла.
+        Лимит относится к байтам файла. При превышении общего лимита HTTP-запроса
+        прокси или сервер может вернуть 413 до обработки файла.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Один файл JPEG или PNG размером не более 5 242 880 байт.
+      responses:
+        '200':
+          description: Фото сохранено. Версия в ссылке меняется при каждой замене.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [avatar_url]
+                properties:
+                  avatar_url:
+                    type: string
+                    format: uri
+                    example: 'https://dejaview.example/api/v1/users/me/avatar?v=3FaQg4ynjU'
+        '400':
+          description: |
+            Multipart-тело отсутствует или некорректно, файл в поле `file` отсутствует,
+            файл пуст либо передано больше одного файла.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                file_required:
+                  value:
+                    code: FILE_REQUIRED
+                    message: Загрузите файл
+                    field: file
+                too_many_files:
+                  value:
+                    code: TOO_MANY_FILES
+                    message: Загрузите только один файл
+                    field: file
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Файл превышает лимит размера.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: FILE_TOO_LARGE
+                message: Файл слишком большой. Максимальный размер — 5 МБ.
+                field: file
+        '415':
+          description: Формат файла отличается от JPEG или PNG.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: UNSUPPORTED_FORMAT
+                message: Неподдерживаемый формат файла. Пожалуйста, загрузите изображение в формате JPG или PNG.
+                field: file
+        '422':
+          description: Файл повреждён либо не является квадратом требуемых размеров.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                invalid_dimensions:
+                  value:
+                    code: INVALID_IMAGE_DIMENSIONS
+                    message: Неподходящее разрешение. Минимальное разрешение — 200x200 пикселей, максимальное — 1024x1024 пикселя.
+                    field: file
+                corrupted_file:
+                  value:
+                    code: FILE_CORRUPTED
+                    message: Не удалось прочитать изображение. Загрузите другой файл.
+                    field: file
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Auth]
+      operationId: getUserAvatar
+      summary: Скачать текущее фото владельца сессии
+      description: Для загрузки изображения передайте cookie `dv_session` на origin API.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: v
+          description: Непрозрачная версия ссылки для обновления изображения на клиенте. Запрос возвращает текущее фото.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Текущее фото.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: У владельца сессии нет фото профиля.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: NOT_FOUND
+                message: Фото профиля не найдено
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Auth]
+      operationId: deleteUserAvatar
+      summary: Удалить фото текущего пользователя
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: |
+            Ссылка удалена из профиля или уже отсутствовала. Фото сразу недоступно через API.
+            При временном сбое хранилища сервер повторяет физическое удаление в фоне.
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
