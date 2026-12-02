@@ -2344,6 +2344,85 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+  /users/me/avatar:
+    put:
+      tags: [Auth]
+      operationId: putUserAvatar
+      summary: Установить фото текущего пользователя
+      description: |
+        Устанавливает первое фото или заменяет текущее (#19485, #17030 п. 2.1.1).
+        Клиент предварительно обрезает изображение до квадрата. Допустимая сторона от 200
+        до 1024 пикселей включительно. Формат определяется по содержимому файла.
+        Лимит относится к байтам файла. При превышении общего лимита HTTP-запроса
+        прокси или сервер может вернуть 413 до обработки файла.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file:
+                  type: string
+                  format: binary
+                  description: Один файл JPEG или PNG размером не более 5 242 880 байт.
+      responses:
+        '200':
+          description: Фото сохранено. Версия в ссылке меняется при каждой замене.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [avatar_url]
+                properties:
+                  avatar_url:
+                    type: string
+                    format: uri
+                    example: 'https://dejaview.example/api/v1/users/me/avatar?v=3FaQg4ynjU'
+        '400':
+          description: |
+            Multipart-тело отсутствует или некорректно, файл в поле `file` отсутствует,
+            файл пуст либо передано больше одного файла.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                file_required:
+                  value:
+                    code: FILE_REQUIRED
+                    message: Загрузите файл
+                    field: file
+                too_many_files:
+                  value:
+                    code: TOO_MANY_FILES
+                    message: Загрузите только один файл
+                    field: file
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '413':
+          description: Файл превышает лимит размера.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: FILE_TOO_LARGE
+                message: Файл слишком большой. Максимальный размер — 5 МБ.
+                field: file
+        '415':
+          description: Формат файла отличается от JPEG или PNG.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: UNSUPPORTED_FORMAT
+                message: Неподдерживаемый формат файла. Пожалуйста, загрузите изображение в формате JPG или PNG.
+                field: file
   /users/me/password:
     put:
       tags: [Password]
