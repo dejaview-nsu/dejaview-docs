@@ -2444,6 +2444,68 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Auth]
+      operationId: getUserAvatar
+      summary: Скачать текущее фото владельца сессии
+      description: Для загрузки изображения передайте cookie `dv_session` на origin API.
+      security:
+        - sessionCookie: []
+      parameters:
+        - in: query
+          name: v
+          description: Непрозрачная версия ссылки для обновления изображения на клиенте. Запрос возвращает текущее фото.
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Текущее фото.
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+                enum: [no-store]
+          content:
+            image/jpeg:
+              schema:
+                type: string
+                format: binary
+            image/png:
+              schema:
+                type: string
+                format: binary
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          description: У владельца сессии нет фото профиля.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: NOT_FOUND
+                message: Фото профиля не найдено
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Auth]
+      operationId: deleteUserAvatar
+      summary: Удалить фото текущего пользователя
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: |
+            Ссылка удалена из профиля или уже отсутствовала. Фото сразу недоступно через API.
+            При временном сбое хранилища сервер повторяет физическое удаление в фоне.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /users/me/password:
     put:
       tags: [Password]
