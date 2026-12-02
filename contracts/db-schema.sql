@@ -1,7 +1,7 @@
 -- DejaView: схема основной БД, PostgreSQL 16.
 -- Описание, решения и связи с требованиями: db-schema.md. Задача #17627.
 --
--- Файл - содержимое первой up-миграции в dejaview-backend. Применять одной транзакцией:
+-- Файл отражает up-миграции dejaview-backend. Применять одной транзакцией:
 --   psql -v ON_ERROR_STOP=1 -1 -f db-schema.sql
 -- Обратная миграция - в конце файла, закомментирована.
 --
@@ -209,9 +209,22 @@ CREATE TABLE user_actions (
 
 CREATE INDEX user_actions_user_id_idx ON user_actions (user_id, occurred_at);
 
+-- Файлы удаляются из приватного MinIO в фоне (#19485). До завершения PUT эта же
+-- таблица хранит временную резервацию объекта на случай сбоя между MinIO и PostgreSQL.
+CREATE TABLE profile_photo_cleanup (
+    bucket         text NOT NULL,
+    object_key     text NOT NULL,
+    retry_at       timestamptz NOT NULL DEFAULT now(),
+    pending_upload boolean NOT NULL DEFAULT false,
+    PRIMARY KEY (bucket, object_key)
+);
+
+CREATE INDEX profile_photo_cleanup_retry_at_idx ON profile_photo_cleanup (retry_at);
+
 -- ============================================================================
 -- Обратная миграция (down). Порядок обратный созданию.
 -- ============================================================================
+-- DROP TABLE profile_photo_cleanup;
 -- DROP TABLE user_actions;
 -- DROP TABLE review_reactions;
 -- DROP TABLE reviews;
