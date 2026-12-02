@@ -728,6 +728,14 @@ components:
             Реакций «палец вниз». «+N», «-N» или «0» под отзывом - разница `likes - dislikes`
             (#17239); число реакций каждого вида - #17029 п. 5.
           example: 3
+        my_reaction:
+          type: string
+          nullable: true
+          enum: [like, dislike, null]
+          description: >-
+            Реакция владельца сессии. Присутствует в массиве reviews списка отзывов о фильме
+            при действующей сессии. Значение null означает, что пользователь не поставил реакцию.
+          example: like
     ReviewFields:
       type: object
       properties:
@@ -2818,6 +2826,7 @@ paths:
         Если в запросе действующая сессия,
         собственный отзыв исключён из `reviews` на всех страницах. На первой странице он
         возвращается в поле `own_review`, если существует, и отображается первым (#17029 п. 3).
+        В каждом отзыве из `reviews` с действующей сессией есть `my_reaction` для состояния кнопок.
         Ответ зависит от cookie сессии и содержит `Cache-Control: no-store`.
 
         **Сортировка** (#17239), при равенстве - от новых отзывов к старым:
@@ -3110,6 +3119,96 @@ paths:
                 $ref: '#/components/schemas/Error'
         '401':
           $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /reviews/{review_id}/reaction:
+    parameters:
+      - name: review_id
+        in: path
+        required: true
+        schema:
+          type: integer
+          format: int64
+          minimum: 1
+    put:
+      operationId: setReviewReaction
+      tags: [Reviews]
+      summary: Поставить или сменить реакцию на чужой отзыв
+      description: |
+        `like` означает «палец вверх», `dislike` — «палец вниз». У пользователя одна
+        реакция на отзыв. Повторный PUT с тем же значением сохраняет реакцию.
+        При повторном нажатии выбранной кнопки клиент отправляет DELETE.
+        Актуальные счётчики и выбранная реакция доступны в списке отзывов о фильме.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reaction]
+              properties:
+                reaction:
+                  type: string
+                  enum: [like, dislike]
+            example:
+              reaction: like
+      responses:
+        '204':
+          description: Реакция установлена.
+        '400':
+          description: Некорректное тело запроса или значение реакции, код `INVALID_PARAMETER`, поле `reaction`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Нельзя поставить реакцию на свой отзыв, код `REVIEW_REACTION_FORBIDDEN`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Отзыв не найден либо идентификатор некорректен, код `REVIEW_NOT_FOUND`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      operationId: removeReviewReaction
+      tags: [Reviews]
+      summary: Снять свою реакцию с чужого отзыва
+      description: |
+        Клиент вызывает DELETE при повторном нажатии выбранной кнопки.
+        Если отзыв существует и реакции пользователя уже нет, ответ тоже 204.
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: У пользователя нет реакции на отзыв.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: Нельзя снять реакцию со своего отзыва, код `REVIEW_REACTION_FORBIDDEN`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: Отзыв не найден либо идентификатор некорректен, код `REVIEW_NOT_FOUND`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '429':
           $ref: '#/components/responses/TooManyRequests'
         '500':
