@@ -2568,6 +2568,66 @@ paths:
           $ref: '#/components/responses/TooManyRequests'
         '500':
           $ref: '#/components/responses/InternalError'
+  /users/me/username:
+    put:
+      tags: [Auth]
+      operationId: changeUsername
+      summary: Смена имени пользователя из профиля
+      description: |
+        Меняет имя владельца сессии (#19486, #17030 п. 2.1.2).
+        Имена разных пользователей сравниваются без учета регистра. Владелец может
+        повторно сохранить свое имя или изменить его регистр. Текущие сессии сохраняются.
+        Новое имя доступно в `GET /users/me` и `GET /auth/session`.
+      security:
+        - sessionCookie: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username]
+              properties:
+                username:
+                  $ref: '#/components/schemas/AuthUsername'
+            example:
+              username: movie_fan_42
+      responses:
+        '204':
+          description: Имя сохранено.
+        '400':
+          description: Тело запроса не является JSON-объектом или нарушены правила имени пользователя.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              examples:
+                username_short:
+                  value:
+                    code: AUTH_VALIDATION_ERROR
+                    message: Имя пользователя должно содержать не менее 3 символов
+                    field: username
+                malformed_body:
+                  value:
+                    code: AUTH_VALIDATION_ERROR
+                    message: Произошла ошибка. Попробуйте позже
+                    field: null
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          description: Имя уже занято другим пользователем.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+              example:
+                code: AUTH_USERNAME_TAKEN
+                message: Это имя пользователя уже занято
+                field: username
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /movies/{movie_id}:
     get:
       operationId: getMovie
@@ -3715,7 +3775,7 @@ tags:
 
       | code | HTTP | Текст | Откуда |
       |---|---|---|---|
-      | `AUTH_VALIDATION_ERROR` | 400 | по полю, см. схемы | #17148 п. 2.3, #17149 п. 2.3, #17150 п. 1.2, 2.3, 3.2 |
+      | `AUTH_VALIDATION_ERROR` | 400 | по полю, см. схемы | #17148 п. 2.3, #17149 п. 2.3, #17150 п. 1.2, 2.3, 3.2, #17030 п. 2.1.2 |
       | `AUTH_BIRTH_YEAR_INVALID` | 400 | «Введите корректный год рождения» | #17148 п. 2.4 |
       | `AUTH_INVALID_CREDENTIALS` | 400 | «Неверные имя пользователя или пароль» / «Неверные email или пароль» | #17149 п. 2.4 |
       | `AUTH_PASSWORD_SAME_AS_CURRENT` | 400 | «Новый пароль должен отличаться от текущего» | #17150 п. 2.4, 3.2 |
@@ -3727,7 +3787,7 @@ tags:
       | `AUTH_CAPTCHA_REQUIRED` | 403 | «Подтвердите, что вы не робот» | допущение |
       | `AUTH_CAPTCHA_INVALID` | 403 | «Проверка не пройдена. Попробуйте ещё раз» | допущение |
       | `AUTH_EMAIL_TAKEN` | 409 | «Пользователь с таким email уже существует» | #17148 п. 2.4 |
-      | `AUTH_USERNAME_TAKEN` | 409 | «Это имя пользователя уже занято» | #17148 п. 2.4 |
+      | `AUTH_USERNAME_TAKEN` | 409 | «Это имя пользователя уже занято» | #17148 п. 2.4, #17030 п. 2.1.2.4 |
       | `AUTH_CONFIRMATION_LINK_EXPIRED` | 410 | «Срок действия ссылки истёк» | #17148 п. 2.5 |
       | `AUTH_OIDC_EXPIRED` | 410 | «Не удалось выполнить вход через {провайдер}. Попробуйте снова или используйте другой способ» | текст #17148 п. 3.4, случай - допущение |
       | `AUTH_RESET_LINK_EXPIRED` | 410 | «Срок действия ссылки истёк. Запросите восстановление пароля повторно» | #17150 п. 2.4 |
