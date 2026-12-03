@@ -685,7 +685,7 @@ components:
           type: string
           nullable: true
           description: >-
-            Никнейм автора. null - профиль удален, frontend пишет «Удаленный пользователь»
+            Никнейм автора. null - профиль удален, frontend пишет «Удалённый пользователь»
             (#17030 п. 3).
           example: movie_fan_42
         created_at:
@@ -2346,6 +2346,30 @@ paths:
                       ratings_count: 0
                       average_rating: 0
                       reviews_count: 0
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    delete:
+      tags: [Auth]
+      operationId: deleteUserProfile
+      summary: Удалить профиль текущего пользователя
+      description: |
+        После подтверждения в интерфейсе клиент отправляет запрос без тела (#19487, #17030 п. 3).
+        Владелец определяется по `dv_session`. Профиль удаляется окончательно, все его сессии
+        завершаются. Клиент очищает данные профиля и переводит пользователя на главную.
+        Оценки и отзывы остаются. В отзывах `username` становится `null`, и клиент показывает
+        «Удалённый пользователь». При наличии фото его удаляет фоновая задача.
+      security:
+        - sessionCookie: []
+      responses:
+        '204':
+          description: Профиль удалён, все его сессии завершены.
+          headers:
+            Set-Cookie:
+              $ref: '#/components/headers/SessionClearCookie'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '429':
